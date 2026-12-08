@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy — Spendly{% endblock %}
+
+{% block content %}
+
+<section class="legal-section">
+    <div class="legal-container">
+        <header class="legal-header">
+            <div class="hero-badge">Legal</div>
+            <h1 class="legal-title">Privacy <em>Policy</em></h1>
+            <p class="legal-meta">Last updated: December 2026</p>
+        </header>
+
+        <div class="legal-card">
+            <p class="legal-intro">
+                Your financial data is personal. This policy explains what
+                information Spendly collects, why we collect it, and how we keep
+                it safe.
+            </p>
+
+            <h2 class="legal-heading">1. Data We Collect</h2>
+            <p>We only collect what we need to run the service:</p>
+            <ul>
+                <li><strong>Account details</strong> — your name, email address, and a securely hashed password.</li>
+                <li><strong>Expense records</strong> — the amounts, categories, dates, and descriptions you enter.</li>
+                <li><strong>Basic technical data</strong> — information such as browser type and log data needed to keep the service secure and working.</li>
+            </ul>
+            <p>
+                We do not connect to your bank accounts or collect card or
+                payment details.
+            </p>
+
+            <h2 class="legal-heading">2. How We Use Your Data</h2>
+            <p>Your data is used to:</p>
+            <ul>
+                <li>Create and manage your Spendly account.</li>
+                <li>Store your expenses and show you summaries, category breakdowns, and filtered views.</li>
+                <li>Keep the service secure and fix problems.</li>
+                <li>Send you important notices about your account or changes to our policies.</li>
+            </ul>
+            <p>
+                We do not sell your personal data, and we do not use your expense
+                records for advertising.
+            </p>
+
+            <h2 class="legal-heading">3. Data Storage</h2>
+            <p>
+                Your data is stored in a secured database. Passwords are never
+                stored in plain text. We keep your information for as long as your
+                account is active.
+            </p>
+            <p>
+                You can edit or delete individual expenses at any time. If you
+                close your account, we will delete your personal data, except
+                where we are required by law to keep it.
+            </p>
+
+            <h2 class="legal-heading">4. Third Party Services</h2>
+            <p>
+                Spendly may rely on trusted third-party providers, such as hosting
+                services, to operate. These providers only process data on our
+                behalf and are not permitted to use it for their own purposes.
+            </p>
+            <p>
+                Our pages load fonts from Google Fonts, which may receive basic
+                technical information such as your IP address when the page loads.
+            </p>
+
+            <h2 class="legal-heading">5. Contact Us</h2>
+            <p>
+                If you have questions about this policy or want to access, correct,
+                or delete your data, contact us at
+                <a href="mailto:privacy@spendly.app">privacy@spendly.app</a>.
+                See also our <a href="{{ url_for('terms') }}">Terms and Conditions</a>.
+            </p>
+        </div>
+
+        <p class="legal-back">
+            <a href="{{ url_for('landing') }}">← Back to home</a>
+        </p>
+    </div>
+</section>
+
+{% endblock %}

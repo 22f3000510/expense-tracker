@@ -547,6 +547,18 @@ a { color: inherit; text-decoration: none; }
 
 .legal-card li::marker { color: var(--accent); }
 
+.legal-card strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.legal-card a {
+    color: var(--accent);
+    font-weight: 500;
+}
+
+.legal-card a:hover { text-decoration: underline; }
+
 .legal-back {
     text-align: center;
     margin-top: 2rem;
