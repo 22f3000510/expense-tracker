@@ -70,6 +70,21 @@
     </div>
 </section>
 
+<dialog class="lp-modal" id="how-it-works-modal" aria-label="How Spendly works">
+    <div class="lp-modal-body">
+        <button type="button" class="lp-modal-close" aria-label="Close video" data-close-modal>&times;</button>
+        <div class="lp-video">
+            {# Placeholder video — replace the ID in data-video-src with the real one #}
+            <iframe
+                id="how-it-works-video"
+                data-video-src="https://www.youtube.com/embed/aqz-KE-bpKQ?autoplay=1&rel=0"
+                title="How Spendly works"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen></iframe>
+        </div>
+    </div>
+</dialog>
+
 <section class="features">
     <div class="features-inner">
         <div class="feature-card">
@@ -98,4 +113,45 @@
     </div>
 </section>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        const modal = document.getElementById('how-it-works-modal');
+        const openBtn = document.getElementById('how-it-works-btn');
+        const video = document.getElementById('how-it-works-video');
+        if (!modal || !openBtn || !video) return;
+
+        // Unloading the iframe fully stops playback (no audio left running)
+        function stopVideo() {
+            video.src = '';
+        }
+
+        function openModal() {
+            video.src = video.dataset.videoSrc;   // load the video only when opened
+            modal.showModal();
+        }
+
+        function closeModal() {
+            stopVideo();
+            modal.close();
+        }
+
+        openBtn.addEventListener('click', openModal);
+
+        modal.querySelectorAll('[data-close-modal]').forEach((btn) =>
+            btn.addEventListener('click', closeModal)
+        );
+
+        // Close when clicking outside the modal content (on the backdrop)
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        // Esc key closes a <dialog> natively — stop the video then too
+        modal.addEventListener('cancel', stopVideo);
+        modal.addEventListener('close', stopVideo);
+    })();
+</script>
 {% endblock %}

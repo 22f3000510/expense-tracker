@@ -184,6 +184,78 @@
 .lp-bar-travel { background: #4c87d6; }
 .lp-bar-bills  { background: #7f72d1; }
 
+/* ------------------------------------------------------------------ */
+/* Landing — "See how it works" video modal                            */
+/* ------------------------------------------------------------------ */
+
+.lp-modal {
+    border: none;
+    padding: 0;
+    margin: auto;
+    width: min(900px, calc(100% - 2rem));
+    background: transparent;
+    overflow: visible;
+}
+
+.lp-modal::backdrop {
+    background: rgba(15, 15, 15, 0.7);
+    backdrop-filter: blur(3px);
+}
+
+.lp-modal[open] { animation: lp-modal-in 0.2s ease-out; }
+
+@keyframes lp-modal-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+}
+
+.lp-modal-body {
+    position: relative;
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 0.75rem;
+    box-shadow: 0 24px 60px rgba(15, 15, 15, 0.3);
+}
+
+.lp-video {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--ink);
+}
+
+.lp-video iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.lp-modal-close {
+    position: absolute;
+    top: -14px;
+    right: -14px;
+    z-index: 1;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--ink);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 15, 15, 0.2);
+    transition: background 0.2s, color 0.2s;
+}
+
+.lp-modal-close:hover {
+    background: var(--ink);
+    color: #ffffff;
+}
+
 /* ---- Responsive --------------------------------------------------- */
 
 @media (max-width: 760px) {
@@ -192,6 +264,7 @@
     .lp-br { display: none; }
     .lp-stats { grid-template-columns: 1fr; }
     .lp-preview { padding: 1.25rem; margin-top: 3rem; }
+    .lp-modal-close { top: -10px; right: -6px; }
 }
 
 @media (max-width: 480px) {
