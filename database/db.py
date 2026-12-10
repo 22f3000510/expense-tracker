@@ -126,3 +126,91 @@ def create_user(name, email, password):
         return cursor.lastrowid
     finally:
         conn.close()
+
+
+# ------------------------------------------------------------------ #
+# Profile and analytics queries                                       #
+# Months are 'YYYY-MM' strings, years 'YYYY'; expense dates are ISO.  #
+# ------------------------------------------------------------------ #
+
+def _fetch_all(sql, params):
+    conn = get_db()
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+def get_user_by_id(user_id):
+    """Return id, name, email and created_at for a user, or None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, name, email, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def get_month_summary(user_id, month):
+    """Return (total, count) of a user's expenses in one month."""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count "
+            "FROM expenses WHERE user_id = ? AND substr(date, 1, 7) = ?",
+            (user_id, month),
+        ).fetchone()
+        return row["total"], row["count"]
+    finally:
+        conn.close()
+
+
+def get_category_totals(user_id, month):
+    """Return category, total and count per category for one month, largest first."""
+    return _fetch_all(
+        "SELECT category, SUM(amount) AS total, COUNT(*) AS count "
+        "FROM expenses WHERE user_id = ? AND substr(date, 1, 7) = ? "
+        "GROUP BY category ORDER BY total DESC, category",
+        (user_id, month),
+    )
+
+
+def get_recent_expenses(user_id, limit=10):
+    """Return a user's newest expenses, newest first."""
+    return _fetch_all(
+        "SELECT id, amount, category, date, description FROM expenses "
+        "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
+        (user_id, limit),
+    )
+
+
+def get_largest_expenses(user_id, month, limit=5):
+    """Return a user's biggest expenses in one month, biggest first."""
+    return _fetch_all(
+        "SELECT id, amount, category, date, description FROM expenses "
+        "WHERE user_id = ? AND substr(date, 1, 7) = ? "
+        "ORDER BY amount DESC, date DESC LIMIT ?",
+        (user_id, month, limit),
+    )
+
+
+def get_daily_totals(user_id, month):
+    """Return date and total spent per day that has expenses in one month."""
+    return _fetch_all(
+        "SELECT date, SUM(amount) AS total FROM expenses "
+        "WHERE user_id = ? AND substr(date, 1, 7) = ? "
+        "GROUP BY date ORDER BY date",
+        (user_id, month),
+    )
+
+
+def get_monthly_totals(user_id, year):
+    """Return month ('01'..'12') and total spent per month that has expenses in one year."""
+    return _fetch_all(
+        "SELECT substr(date, 6, 2) AS month, SUM(amount) AS total FROM expenses "
+        "WHERE user_id = ? AND substr(date, 1, 4) = ? "
+        "GROUP BY month ORDER BY month",
+        (user_id, year),
+    )
