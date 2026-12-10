@@ -94,8 +94,8 @@ pytest -s
 |---|---|
 | `GET /` | Implemented — renders `landing.html` |
 | `GET/POST /register` | Implemented — Step 2 (validates, hashes password, creates user, redirects to login) |
-| `GET /login` | Implemented — renders `login.html` |
-| `GET /logout` | Stub — Step 3 |
+| `GET/POST /login` | Implemented — Step 3 (checks password hash, starts session, redirects to landing) |
+| `GET /logout` | Implemented — Step 3 (clears session, redirects to landing) |
 | `GET /profile` | Stub — Step 4 |
 | `GET /expenses/add` | Stub — Step 7 |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
