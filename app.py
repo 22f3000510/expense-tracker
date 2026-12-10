@@ -1,6 +1,7 @@
 import os
 import re
 import sqlite3
+from datetime import date
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -107,6 +108,55 @@ def logout():
     return redirect(url_for("landing"))
 
 
+# Hardcoded profile data for Step 4. Step 5 replaces these with DB queries.
+PROFILE_USER = {
+    "name": "Demo User",
+    "email": "demo@spendly.com",
+    "member_since": date(2026, 9, 14),
+}
+
+PROFILE_STATS = {
+    "total_spent": 4951.24,
+    "transaction_count": 8,
+    "top_category": "Shopping",
+}
+
+PROFILE_TRANSACTIONS = [
+    {"date": date(2026, 12, 26), "description": "Miscellaneous", "category": "Other", "amount": 150.00},
+    {"date": date(2026, 12, 20), "description": "Dinner with friends", "category": "Food", "amount": 320.75},
+    {"date": date(2026, 12, 15), "description": "New shoes", "category": "Shopping", "amount": 1899.99},
+    {"date": date(2026, 12, 12), "description": "Movie tickets", "category": "Entertainment", "amount": 600.00},
+    {"date": date(2026, 12, 8), "description": "Pharmacy", "category": "Health", "amount": 450.00},
+    {"date": date(2026, 12, 5), "description": "Metro card top-up", "category": "Transport", "amount": 80.00},
+    {"date": date(2026, 12, 3), "description": "Groceries", "category": "Food", "amount": 250.50},
+    {"date": date(2026, 12, 1), "description": "Electricity bill", "category": "Bills", "amount": 1200.00},
+]
+
+# Sorted largest first; percent is each category's share of total_spent.
+PROFILE_CATEGORIES = [
+    {"name": "Shopping", "amount": 1899.99, "percent": 38.4},
+    {"name": "Bills", "amount": 1200.00, "percent": 24.2},
+    {"name": "Entertainment", "amount": 600.00, "percent": 12.1},
+    {"name": "Food", "amount": 571.25, "percent": 11.5},
+    {"name": "Health", "amount": 450.00, "percent": 9.1},
+    {"name": "Other", "amount": 150.00, "percent": 3.0},
+    {"name": "Transport", "amount": 80.00, "percent": 1.6},
+]
+
+
+@app.route("/profile")
+def profile():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    return render_template(
+        "profile.html",
+        user=PROFILE_USER,
+        stats=PROFILE_STATS,
+        transactions=PROFILE_TRANSACTIONS,
+        categories=PROFILE_CATEGORIES,
+    )
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -120,11 +170,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():

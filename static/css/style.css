@@ -19,6 +19,15 @@
     --border: #e4e1da;
     --border-soft: #eeebe4;
 
+    /* Category hues: muted, tuned to sit beside --accent and --accent-2 */
+    --cat-food: #c17f24;
+    --cat-transport: #3d6b8c;
+    --cat-bills: #1a472a;
+    --cat-health: #9a3f4f;
+    --cat-entertainment: #6a5a9c;
+    --cat-shopping: #2f7f73;
+    --cat-other: #6b6b6b;
+
     --font-display: 'DM Serif Display', Georgia, serif;
     --font-body: 'DM Sans', system-ui, sans-serif;
 

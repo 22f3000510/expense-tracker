@@ -1,0 +1,292 @@
+/* ------------------------------------------------------------------ */
+/* Profile page                                                        */
+/* ------------------------------------------------------------------ */
+
+.profile-page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 3rem 2rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+/* Let children shrink below their content width (the table scrolls instead) */
+.profile-page > * { min-width: 0; }
+
+/* Category colour hook: every element tagged with a category reads --cat */
+.cat-food          { --cat: var(--cat-food); }
+.cat-transport     { --cat: var(--cat-transport); }
+.cat-bills         { --cat: var(--cat-bills); }
+.cat-health        { --cat: var(--cat-health); }
+.cat-entertainment { --cat: var(--cat-entertainment); }
+.cat-shopping      { --cat: var(--cat-shopping); }
+.cat-other         { --cat: var(--cat-other); }
+
+/* ---------- Header: identity + stats, set directly on the paper ---------- */
+
+.profile-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem 3rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.profile-monogram {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--paper);
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    letter-spacing: 0.02em;
+}
+
+.profile-name {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+}
+
+.profile-email {
+    margin-top: 0.35rem;
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+}
+
+.profile-since {
+    color: var(--ink-muted);
+    font-size: 0.85rem;
+}
+
+.profile-stats {
+    display: flex;
+    gap: 2.5rem;
+}
+
+.profile-stat dt {
+    color: var(--ink-muted);
+    font-size: 0.85rem;
+}
+
+.profile-stat-value {
+    margin-top: 0.15rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Panels ---------- */
+
+.profile-panel {
+    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 2rem;
+}
+
+.panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.panel-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    color: var(--ink);
+}
+
+.panel-note {
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+}
+
+/* ---------- Breakdown: the stacked strip is the page's one bold element ---------- */
+
+.breakdown-strip {
+    display: block;
+    border-radius: var(--radius-sm);
+    background: var(--border-soft);
+    overflow: hidden;
+}
+
+.strip-segment {
+    fill: var(--cat);
+    stroke: var(--paper-card);
+    stroke-width: 2;
+}
+
+.breakdown-legend {
+    list-style: none;
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+    gap: 0 3rem;
+}
+
+.legend-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.9rem;
+}
+
+.legend-swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    background: var(--cat);
+}
+
+.legend-name { color: var(--ink); }
+
+.legend-percent {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.legend-amount {
+    min-width: 6.5rem;
+    text-align: right;
+    font-weight: 500;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Transactions table ---------- */
+
+.table-scroll {
+    overflow-x: auto;
+    border-radius: var(--radius-sm);
+}
+
+.table-scroll:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+}
+
+.transactions {
+    width: 100%;
+    min-width: 34rem;
+    border-collapse: collapse;
+    font-size: 0.925rem;
+}
+
+.transactions th {
+    padding: 0 1rem 0.75rem 0;
+    text-align: left;
+    font-weight: 500;
+    font-size: 0.825rem;
+    color: var(--ink-muted);
+    border-bottom: 1px solid var(--border);
+}
+
+.transactions td {
+    padding: 0.85rem 1rem 0.85rem 0;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.transactions tbody tr:last-child td { border-bottom: none; }
+
+.transactions .col-date {
+    color: var(--ink-muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.transactions .col-amount {
+    padding-right: 0;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.transactions td.col-amount {
+    font-weight: 500;
+    color: var(--ink);
+}
+
+.category-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--cat);
+    background: color-mix(in srgb, var(--cat) 11%, var(--paper-card));
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 760px) {
+    .profile-header { align-items: flex-start; }
+    .profile-stats {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .profile-page { padding: 2rem 1rem 3rem; gap: 1.5rem; }
+    .profile-panel { padding: 1.5rem 1.25rem; }
+    .profile-monogram { width: 3.5rem; height: 3.5rem; font-size: 1.35rem; }
+    .profile-stat-value { font-size: 1.15rem; overflow-wrap: anywhere; }
+    .profile-stat dt { font-size: 0.8rem; }
+
+    /* Rows become two-line entries: description + amount, then date + category */
+    .transactions { min-width: 0; }
+    .transactions thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .transactions tbody tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            "desc amount"
+            "date category";
+        gap: 0.35rem 1rem;
+        padding: 0.85rem 0;
+        border-bottom: 1px solid var(--border-soft);
+    }
+    .transactions tbody tr:last-child { border-bottom: none; }
+    .transactions td { padding: 0; border-bottom: none; }
+    .transactions .col-desc     { grid-area: desc; color: var(--ink); }
+    .transactions .col-amount   { grid-area: amount; }
+    .transactions .col-date     { grid-area: date; font-size: 0.85rem; }
+    .transactions .col-category { grid-area: category; justify-self: end; }
+}
