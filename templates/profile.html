@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Your profile — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% macro money(amount) %}₹{{ "{:,.2f}".format(amount) }}{% endmacro %}
+
+{% block content %}
+<div class="profile-page">
+
+    <header class="profile-header">
+        <div class="profile-identity">
+            <span class="profile-monogram" aria-hidden="true">{{ user.name.split() | map('first') | join | upper }}</span>
+            <div>
+                <h1 class="profile-name">{{ user.name }}</h1>
+                <p class="profile-email">{{ user.email }}</p>
+                <p class="profile-since">
+                    Member since
+                    <time datetime="{{ user.member_since.isoformat() }}">{{ user.member_since.strftime('%B %Y') }}</time>
+                </p>
+            </div>
+        </div>
+
+        <dl class="profile-stats">
+            <div class="profile-stat">
+                <dt>Spent this month</dt>
+                <dd class="profile-stat-value">{{ money(stats.total_spent) }}</dd>
+            </div>
+            <div class="profile-stat">
+                <dt>Transactions</dt>
+                <dd class="profile-stat-value">{{ stats.transaction_count }}</dd>
+            </div>
+            <div class="profile-stat">
+                <dt>Top category</dt>
+                <dd class="profile-stat-value">{{ stats.top_category }}</dd>
+            </div>
+        </dl>
+    </header>
+
+    <section class="profile-panel breakdown" aria-labelledby="breakdown-title">
+        <div class="panel-heading">
+            <h2 id="breakdown-title" class="panel-title">Where your money went</h2>
+            <p class="panel-note">{{ money(stats.total_spent) }} across {{ categories | length }} categories</p>
+        </div>
+
+        {% set ns = namespace(offset=0) %}
+        <svg class="breakdown-strip" width="100%" height="40" role="img"
+             aria-label="Share of spending by category">
+            {% for cat in categories %}
+            <rect class="strip-segment cat-{{ cat.name | lower }}"
+                  x="{{ ns.offset }}%" y="0" width="{{ cat.percent }}%" height="100%"></rect>
+            {% set ns.offset = ns.offset + cat.percent %}
+            {% endfor %}
+        </svg>
+
+        <ul class="breakdown-legend">
+            {% for cat in categories %}
+            <li class="legend-row cat-{{ cat.name | lower }}">
+                <span class="legend-swatch" aria-hidden="true"></span>
+                <span class="legend-name">{{ cat.name }}</span>
+                <span class="legend-percent">{{ cat.percent }}%</span>
+                <span class="legend-amount">{{ money(cat.amount) }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="profile-panel" aria-labelledby="transactions-title">
+        <div class="panel-heading">
+            <h2 id="transactions-title" class="panel-title">Recent transactions</h2>
+            <p class="panel-note">Newest first</p>
+        </div>
+
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="transactions-title">
+            <table class="transactions">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Category</th>
+                        <th scope="col" class="col-amount">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in transactions %}
+                    <tr>
+                        <td class="col-date">
+                            <time datetime="{{ tx.date.isoformat() }}">{{ tx.date.day }} {{ tx.date.strftime('%b') }}</time>
+                        </td>
+                        <td class="col-desc">{{ tx.description }}</td>
+                        <td class="col-category"><span class="category-badge cat-{{ tx.category | lower }}">{{ tx.category }}</span></td>
+                        <td class="col-amount">{{ money(tx.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+{% endblock %}
