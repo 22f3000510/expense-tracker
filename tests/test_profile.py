@@ -96,3 +96,18 @@ def test_profile_template_and_css_have_no_hex_or_inline_styles():
     assert "style=" not in template
     assert "<style" not in template
     assert not HEX_RE.search(css)
+
+
+def test_profile_reads_signed_in_users_data_from_db(client):
+    db.create_user("Asha Rao", "asha@example.com", "password123")
+    client.post("/login", data={"email": "asha@example.com", "password": "password123"})
+    html = client.get("/profile").data.decode()
+    assert "Asha Rao" in html
+    assert ">AR<" in html
+    assert "₹0.00" in html
+    assert "None yet" in html
+    assert "Electricity bill" not in html  # demo user's expenses stay private
+
+
+def test_profile_shows_missing_description_placeholder(logged_in):
+    assert "No description" in logged_in.get("/profile").data.decode()

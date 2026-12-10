@@ -1,12 +1,26 @@
+import calendar
+import math
 import os
 import re
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    create_user,
+    get_category_totals,
+    get_daily_totals,
+    get_largest_expenses,
+    get_month_summary,
+    get_monthly_totals,
+    get_recent_expenses,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    seed_db,
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
@@ -108,53 +122,249 @@ def logout():
     return redirect(url_for("landing"))
 
 
-# Hardcoded profile data for Step 4. Step 5 replaces these with DB queries.
-PROFILE_USER = {
-    "name": "Demo User",
-    "email": "demo@spendly.com",
-    "member_since": date(2026, 9, 14),
-}
+def money(amount):
+    return f"₹{amount:,.2f}"
 
-PROFILE_STATS = {
-    "total_spent": 4951.24,
-    "transaction_count": 8,
-    "top_category": "Shopping",
-}
 
-PROFILE_TRANSACTIONS = [
-    {"date": date(2026, 12, 26), "description": "Miscellaneous", "category": "Other", "amount": 150.00},
-    {"date": date(2026, 12, 20), "description": "Dinner with friends", "category": "Food", "amount": 320.75},
-    {"date": date(2026, 12, 15), "description": "New shoes", "category": "Shopping", "amount": 1899.99},
-    {"date": date(2026, 12, 12), "description": "Movie tickets", "category": "Entertainment", "amount": 600.00},
-    {"date": date(2026, 12, 8), "description": "Pharmacy", "category": "Health", "amount": 450.00},
-    {"date": date(2026, 12, 5), "description": "Metro card top-up", "category": "Transport", "amount": 80.00},
-    {"date": date(2026, 12, 3), "description": "Groceries", "category": "Food", "amount": 250.50},
-    {"date": date(2026, 12, 1), "description": "Electricity bill", "category": "Bills", "amount": 1200.00},
-]
+def month_key(day):
+    return day.strftime("%Y-%m")
 
-# Sorted largest first; percent is each category's share of total_spent.
-PROFILE_CATEGORIES = [
-    {"name": "Shopping", "amount": 1899.99, "percent": 38.4},
-    {"name": "Bills", "amount": 1200.00, "percent": 24.2},
-    {"name": "Entertainment", "amount": 600.00, "percent": 12.1},
-    {"name": "Food", "amount": 571.25, "percent": 11.5},
-    {"name": "Health", "amount": 450.00, "percent": 9.1},
-    {"name": "Other", "amount": 150.00, "percent": 3.0},
-    {"name": "Transport", "amount": 80.00, "percent": 1.6},
-]
+
+def previous_month(day):
+    return day.replace(day=1) - timedelta(days=1)
+
+
+def percent_change(current, previous):
+    """Return the % change from previous to current, or None if previous is 0."""
+    if not previous:
+        return None
+    return round((current - previous) / previous * 100)
+
+
+def nice_ceiling(value):
+    """Round value up to 1, 2, 2.5 or 5 times a power of ten (axis maximum)."""
+    if value <= 0:
+        return 100
+    magnitude = 10 ** math.floor(math.log10(value))
+    for step in (1, 2, 2.5, 5, 10):
+        if value <= step * magnitude:
+            return step * magnitude
+    return 10 * magnitude
+
+
+def axis_label(value):
+    if value >= 1000:
+        return f"₹{value / 1000:g}k"
+    return f"₹{value:g}"
+
+
+def expense_view(row):
+    """Turn an expenses row into the dict the templates expect."""
+    return {
+        "date": date.fromisoformat(row["date"]),
+        "description": row["description"] or "No description",
+        "category": row["category"],
+        "amount": row["amount"],
+    }
+
+
+def category_breakdown(rows, total):
+    return [
+        {
+            "name": row["category"],
+            "amount": row["total"],
+            "count": row["count"],
+            "percent": round(row["total"] / total * 100, 1) if total else 0,
+        }
+        for row in rows
+    ]
+
+
+def load_user(user_id):
+    """Return the signed-in user as a dict, or None if the account is gone."""
+    row = get_user_by_id(user_id)
+    if row is None:
+        return None
+    return {
+        "name": row["name"],
+        "email": row["email"],
+        "member_since": date.fromisoformat(row["created_at"][:10]),
+    }
+
+
+def build_profile(user_id, user, today):
+    month = month_key(today)
+    total, count = get_month_summary(user_id, month)
+    categories = category_breakdown(get_category_totals(user_id, month), total)
+    return {
+        "user": user,
+        "stats": {
+            "total_spent": total,
+            "transaction_count": count,
+            "top_category": categories[0]["name"] if categories else "None yet",
+        },
+        "transactions": [expense_view(r) for r in get_recent_expenses(user_id)],
+        "categories": categories,
+    }
+
+
+# Chart geometry, in SVG viewBox units
+CHART_WIDTH = 640
+CHART_HEIGHT = 260
+CHART_LEFT = 56
+CHART_RIGHT = 12
+CHART_TOP = 12
+CHART_BOTTOM = 32
+
+
+def chart_frame(max_value):
+    """Return the axis maximum, a y-scaler and the four gridline ticks."""
+    axis_max = nice_ceiling(max_value)
+    plot_height = CHART_HEIGHT - CHART_TOP - CHART_BOTTOM
+
+    def y_of(value):
+        return CHART_TOP + plot_height * (1 - value / axis_max)
+
+    ticks = [
+        {"y": round(y_of(axis_max * i / 4), 1), "label": axis_label(axis_max * i / 4)}
+        for i in range(5)
+    ]
+    return y_of, ticks
+
+
+def cumulative_chart(user_id, today):
+    """Running total of this month's spending, one point per day."""
+    month_start = today.replace(day=1)
+    days = calendar.monthrange(today.year, today.month)[1]
+    by_day = {
+        date.fromisoformat(r["date"]).day: r["total"]
+        for r in get_daily_totals(user_id, month_key(today))
+    }
+
+    running, values = 0, []
+    for day in range(1, days + 1):
+        running += by_day.get(day, 0)
+        values.append(running)
+
+    y_of, ticks = chart_frame(values[-1])
+    plot_width = CHART_WIDTH - CHART_LEFT - CHART_RIGHT
+    step = plot_width / (days - 1)
+    points = []
+    for i, value in enumerate(values):
+        day = month_start.replace(day=i + 1)
+        points.append({
+            "x": round(CHART_LEFT + i * step, 1),
+            "y": round(y_of(value), 1),
+            "hit_x": round(CHART_LEFT + i * step - step / 2, 1),
+            "label": day.strftime("%d %b").lstrip("0"),
+            "tip": f"{money(value)} by {day.day} {day.strftime('%b')}"
+                   + (f" (+{money(by_day[i + 1])} that day)" if i + 1 in by_day else ""),
+            "show_label": (i + 1) in (1, 8, 15, 22, days),
+        })
+    return {
+        "points": points,
+        "line": " ".join(f"{p['x']},{p['y']}" for p in points),
+        "area": f"{CHART_LEFT},{CHART_HEIGHT - CHART_BOTTOM} "
+                + " ".join(f"{p['x']},{p['y']}" for p in points)
+                + f" {points[-1]['x']},{CHART_HEIGHT - CHART_BOTTOM}",
+        "hit_width": round(step, 1),
+        "ticks": ticks,
+    }
+
+
+def monthly_chart(user_id, today):
+    """One bar per month of the current year."""
+    totals = {int(r["month"]): r["total"] for r in get_monthly_totals(user_id, str(today.year))}
+    y_of, ticks = chart_frame(max(totals.values(), default=0))
+    baseline = CHART_HEIGHT - CHART_BOTTOM
+    slot = (CHART_WIDTH - CHART_LEFT - CHART_RIGHT) / 12
+    bar_width = slot * 0.56
+    bars = []
+    for month in range(1, 13):
+        value = totals.get(month, 0)
+        x = CHART_LEFT + (month - 1) * slot + (slot - bar_width) / 2
+        top = y_of(value)
+        radius = min(4, baseline - top)
+        # Rounded top corners only; the bar sits square on the baseline
+        path = (
+            f"M{x:.1f},{baseline} V{top + radius:.1f} "
+            f"Q{x:.1f},{top:.1f} {x + radius:.1f},{top:.1f} "
+            f"H{x + bar_width - radius:.1f} "
+            f"Q{x + bar_width:.1f},{top:.1f} {x + bar_width:.1f},{top + radius:.1f} "
+            f"V{baseline} Z"
+        ) if value else None
+        name = calendar.month_abbr[month]
+        bars.append({
+            "path": path,
+            "hit_x": round(CHART_LEFT + (month - 1) * slot, 1),
+            "label_x": round(x + bar_width / 2, 1),
+            "label": name,
+            "tip": f"{calendar.month_name[month]}: {money(value)}",
+            "current": month == today.month,
+        })
+    return {"bars": bars, "slot": round(slot, 1), "ticks": ticks}
+
+
+def build_analytics(user_id, user, today):
+    this_month, last_month = month_key(today), month_key(previous_month(today))
+    total, count = get_month_summary(user_id, this_month)
+    prev_total, prev_count = get_month_summary(user_id, last_month)
+    average = total / count if count else 0
+    prev_average = prev_total / prev_count if prev_count else 0
+
+    prev_by_category = {r["category"]: r["total"] for r in get_category_totals(user_id, last_month)}
+    categories = category_breakdown(get_category_totals(user_id, this_month), total)
+    for cat in categories:
+        cat["change"] = percent_change(cat["amount"], prev_by_category.get(cat["name"], 0))
+
+    return {
+        "user": user,
+        "month_name": today.strftime("%B %Y"),
+        "prev_month_name": previous_month(today).strftime("%B %Y"),
+        "stats": [
+            {"label": "Spent this month", "value": money(total),
+             "change": percent_change(total, prev_total)},
+            {"label": "Transactions", "value": str(count),
+             "change": percent_change(count, prev_count)},
+            {"label": "Average per transaction", "value": money(average),
+             "change": percent_change(average, prev_average)},
+        ],
+        "cumulative": cumulative_chart(user_id, today),
+        "largest": [expense_view(r) for r in get_largest_expenses(user_id, this_month)],
+        "categories": categories,
+        "monthly": monthly_chart(user_id, today),
+        "year": today.year,
+        "chart": {"width": CHART_WIDTH, "height": CHART_HEIGHT,
+                  "left": CHART_LEFT, "right": CHART_WIDTH - CHART_RIGHT,
+                  "baseline": CHART_HEIGHT - CHART_BOTTOM},
+    }
+
+
+def signed_in_user():
+    """Return (user_id, user) for the session, or (None, None) if signed out."""
+    user_id = session.get("user_id")
+    user = load_user(user_id) if user_id else None
+    if user is None:
+        session.pop("user_id", None)
+        session.pop("user_name", None)
+        return None, None
+    return user_id, user
 
 
 @app.route("/profile")
 def profile():
-    if not session.get("user_id"):
+    user_id, user = signed_in_user()
+    if user is None:
         return redirect(url_for("login"))
-    return render_template(
-        "profile.html",
-        user=PROFILE_USER,
-        stats=PROFILE_STATS,
-        transactions=PROFILE_TRANSACTIONS,
-        categories=PROFILE_CATEGORIES,
-    )
+    return render_template("profile.html", **build_profile(user_id, user, date.today()))
+
+
+@app.route("/analytics")
+def analytics():
+    user_id, user = signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    return render_template("analytics.html", **build_analytics(user_id, user, date.today()))
 
 
 @app.route("/terms")

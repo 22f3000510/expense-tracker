@@ -21,6 +21,7 @@
                     Member since
                     <time datetime="{{ user.member_since.isoformat() }}">{{ user.member_since.strftime('%B %Y') }}</time>
                 </p>
+                <a class="btn-primary profile-analytics-link" href="{{ url_for('analytics') }}">View analytics</a>
             </div>
         </div>
 
