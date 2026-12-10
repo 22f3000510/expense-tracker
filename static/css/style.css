@@ -113,6 +113,15 @@ a { color: inherit; text-decoration: none; }
 
 .nav-cta:hover { background: var(--accent) !important; }
 
+.nav-user {
+    color: var(--ink);
+    font-weight: 600;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
@@ -430,6 +439,14 @@ a { color: inherit; text-decoration: none; }
     margin-bottom: 1.25rem;
 }
 
+.flash-container {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 1.25rem 2rem 0;
+}
+
+.flash-container > :last-child { margin-bottom: 0; }
+
 .form-group { margin-bottom: 1.25rem; }
 
 .form-group label {
@@ -631,6 +648,8 @@ a { color: inherit; text-decoration: none; }
 
 @media (max-width: 600px) {
     .nav-links a:not(.nav-cta) { display: none; }
+    .nav-user { max-width: 8rem; }
+    .flash-container { padding: 1rem 1rem 0; }
     .hero { padding: 3rem 1rem 2rem; }
     .legal-section { padding: 2.5rem 1rem 3rem; }
     .legal-card { padding: 1.5rem; }
