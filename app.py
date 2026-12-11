@@ -4,11 +4,14 @@ import os
 import re
 import sqlite3
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from database.db import (
+    CATEGORIES,
+    create_expense,
     create_user,
     get_category_totals,
     get_category_totals_between,
@@ -31,6 +34,9 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DUPLICATE_EMAIL_ERROR = "An account with that email already exists."
 INVALID_LOGIN_ERROR = "Invalid email or password."
 DATE_ORDER_ERROR = "Start date must be before end date."
+MAX_AMOUNT = Decimal("10000000")
+MAX_DESCRIPTION = 200
+EXPENSE_FIELDS = ("amount", "category", "date", "description")
 
 with app.app_context():
     init_db()
@@ -40,6 +46,7 @@ with app.app_context():
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/")
 def landing():
@@ -72,9 +79,10 @@ def register():
     # name and email still filled in.
     error = validate_registration(name, email, password)
     if error:
-        return render_template(
-            "register.html", error=error, name=name, email=email
-        ), 400
+        return (
+            render_template("register.html", error=error, name=name, email=email),
+            400,
+        )
 
     duplicate = get_user_by_email(email) is not None
     if not duplicate:
@@ -83,9 +91,12 @@ def register():
         except sqlite3.IntegrityError:  # email taken between check and insert
             duplicate = True
     if duplicate:
-        return render_template(
-            "register.html", error=DUPLICATE_EMAIL_ERROR, name=name, email=email
-        ), 409
+        return (
+            render_template(
+                "register.html", error=DUPLICATE_EMAIL_ERROR, name=name, email=email
+            ),
+            409,
+        )
 
     flash("Account created, please sign in.", "success")
     return redirect(url_for("login"))
@@ -105,9 +116,10 @@ def login():
     # does not reveal which emails are registered.
     user = get_user_by_email(email)
     if user is None or not check_password_hash(user["password_hash"], password):
-        return render_template(
-            "login.html", error=INVALID_LOGIN_ERROR, email=email
-        ), 401
+        return (
+            render_template("login.html", error=INVALID_LOGIN_ERROR, email=email),
+            401,
+        )
 
     # Clear first (prevents session fixation); flash() must come after,
     # because flashed messages live in the session.
@@ -265,7 +277,9 @@ def build_profile(user_id, user, today, date_from=None, date_to=None):
     # Dates stay date objects here; they become ISO strings only for SQL and HTML.
     start, end = iso_or_none(date_from), iso_or_none(date_to)
     total, count = get_summary(user_id, start, end)
-    categories = category_breakdown(get_category_totals_between(user_id, start, end), total)
+    categories = category_breakdown(
+        get_category_totals_between(user_id, start, end), total
+    )
     presets = date_presets(today)
     active = active_preset(presets, date_from, date_to)
     return {
@@ -281,7 +295,11 @@ def build_profile(user_id, user, today, date_from=None, date_to=None):
         ],
         "categories": categories,
         "presets": [
-            {**p, "date_from": iso_or_none(p["date_from"]), "date_to": iso_or_none(p["date_to"])}
+            {
+                **p,
+                "date_from": iso_or_none(p["date_from"]),
+                "date_to": iso_or_none(p["date_to"]),
+            }
             for p in presets
         ],
         "filter": {
@@ -337,21 +355,23 @@ def cumulative_chart(user_id, today):
     points = []
     for i, value in enumerate(values):
         day = month_start.replace(day=i + 1)
-        points.append({
-            "x": round(CHART_LEFT + i * step, 1),
-            "y": round(y_of(value), 1),
-            "hit_x": round(CHART_LEFT + i * step - step / 2, 1),
-            "label": day.strftime("%d %b").lstrip("0"),
-            "tip": f"{money(value)} by {day.day} {day.strftime('%b')}"
-                   + (f" (+{money(by_day[i + 1])} that day)" if i + 1 in by_day else ""),
-            "show_label": (i + 1) in (1, 8, 15, 22, days),
-        })
+        points.append(
+            {
+                "x": round(CHART_LEFT + i * step, 1),
+                "y": round(y_of(value), 1),
+                "hit_x": round(CHART_LEFT + i * step - step / 2, 1),
+                "label": day.strftime("%d %b").lstrip("0"),
+                "tip": f"{money(value)} by {day.day} {day.strftime('%b')}"
+                + (f" (+{money(by_day[i + 1])} that day)" if i + 1 in by_day else ""),
+                "show_label": (i + 1) in (1, 8, 15, 22, days),
+            }
+        )
     return {
         "points": points,
         "line": " ".join(f"{p['x']},{p['y']}" for p in points),
         "area": f"{CHART_LEFT},{CHART_HEIGHT - CHART_BOTTOM} "
-                + " ".join(f"{p['x']},{p['y']}" for p in points)
-                + f" {points[-1]['x']},{CHART_HEIGHT - CHART_BOTTOM}",
+        + " ".join(f"{p['x']},{p['y']}" for p in points)
+        + f" {points[-1]['x']},{CHART_HEIGHT - CHART_BOTTOM}",
         "hit_width": round(step, 1),
         "ticks": ticks,
     }
@@ -359,7 +379,10 @@ def cumulative_chart(user_id, today):
 
 def monthly_chart(user_id, today):
     """One bar per month of the current year."""
-    totals = {int(r["month"]): r["total"] for r in get_monthly_totals(user_id, str(today.year))}
+    totals = {
+        int(r["month"]): r["total"]
+        for r in get_monthly_totals(user_id, str(today.year))
+    }
     y_of, ticks = chart_frame(max(totals.values(), default=0))
     baseline = CHART_HEIGHT - CHART_BOTTOM
     slot = (CHART_WIDTH - CHART_LEFT - CHART_RIGHT) / 12
@@ -372,21 +395,27 @@ def monthly_chart(user_id, today):
         radius = min(4, baseline - top)
         # Rounded top corners only; the bar sits square on the baseline
         path = (
-            f"M{x:.1f},{baseline} V{top + radius:.1f} "
-            f"Q{x:.1f},{top:.1f} {x + radius:.1f},{top:.1f} "
-            f"H{x + bar_width - radius:.1f} "
-            f"Q{x + bar_width:.1f},{top:.1f} {x + bar_width:.1f},{top + radius:.1f} "
-            f"V{baseline} Z"
-        ) if value else None
+            (
+                f"M{x:.1f},{baseline} V{top + radius:.1f} "
+                f"Q{x:.1f},{top:.1f} {x + radius:.1f},{top:.1f} "
+                f"H{x + bar_width - radius:.1f} "
+                f"Q{x + bar_width:.1f},{top:.1f} {x + bar_width:.1f},{top + radius:.1f} "
+                f"V{baseline} Z"
+            )
+            if value
+            else None
+        )
         name = calendar.month_abbr[month]
-        bars.append({
-            "path": path,
-            "hit_x": round(CHART_LEFT + (month - 1) * slot, 1),
-            "label_x": round(x + bar_width / 2, 1),
-            "label": name,
-            "tip": f"{calendar.month_name[month]}: {money(value)}",
-            "current": month == today.month,
-        })
+        bars.append(
+            {
+                "path": path,
+                "hit_x": round(CHART_LEFT + (month - 1) * slot, 1),
+                "label_x": round(x + bar_width / 2, 1),
+                "label": name,
+                "tip": f"{calendar.month_name[month]}: {money(value)}",
+                "current": month == today.month,
+            }
+        )
     return {"bars": bars, "slot": round(slot, 1), "ticks": ticks}
 
 
@@ -397,31 +426,48 @@ def build_analytics(user_id, user, today):
     average = total / count if count else 0
     prev_average = prev_total / prev_count if prev_count else 0
 
-    prev_by_category = {r["category"]: r["total"] for r in get_category_totals(user_id, last_month)}
+    prev_by_category = {
+        r["category"]: r["total"] for r in get_category_totals(user_id, last_month)
+    }
     categories = category_breakdown(get_category_totals(user_id, this_month), total)
     for cat in categories:
-        cat["change"] = percent_change(cat["amount"], prev_by_category.get(cat["name"], 0))
+        cat["change"] = percent_change(
+            cat["amount"], prev_by_category.get(cat["name"], 0)
+        )
 
     return {
         "user": user,
         "month_name": today.strftime("%B %Y"),
         "prev_month_name": previous_month(today).strftime("%B %Y"),
         "stats": [
-            {"label": "Spent this month", "value": money(total),
-             "change": percent_change(total, prev_total)},
-            {"label": "Transactions", "value": str(count),
-             "change": percent_change(count, prev_count)},
-            {"label": "Average per transaction", "value": money(average),
-             "change": percent_change(average, prev_average)},
+            {
+                "label": "Spent this month",
+                "value": money(total),
+                "change": percent_change(total, prev_total),
+            },
+            {
+                "label": "Transactions",
+                "value": str(count),
+                "change": percent_change(count, prev_count),
+            },
+            {
+                "label": "Average per transaction",
+                "value": money(average),
+                "change": percent_change(average, prev_average),
+            },
         ],
         "cumulative": cumulative_chart(user_id, today),
         "largest": [expense_view(r) for r in get_largest_expenses(user_id, this_month)],
         "categories": categories,
         "monthly": monthly_chart(user_id, today),
         "year": today.year,
-        "chart": {"width": CHART_WIDTH, "height": CHART_HEIGHT,
-                  "left": CHART_LEFT, "right": CHART_WIDTH - CHART_RIGHT,
-                  "baseline": CHART_HEIGHT - CHART_BOTTOM},
+        "chart": {
+            "width": CHART_WIDTH,
+            "height": CHART_HEIGHT,
+            "left": CHART_LEFT,
+            "right": CHART_WIDTH - CHART_RIGHT,
+            "baseline": CHART_HEIGHT - CHART_BOTTOM,
+        },
     }
 
 
@@ -436,6 +482,46 @@ def signed_in_user():
     return user_id, user
 
 
+def validate_expense(amount, category, expense_date, description):
+    """Return (cleaned_values, None) for valid expense input, else (None, error).
+
+    Inputs are stripped strings from the form. The amount is rounded half-up
+    to 2 decimal places with Decimal, since float round() gets cases like
+    2.675 wrong.
+    """
+    try:
+        value = Decimal(amount)
+    except InvalidOperation:
+        return None, "Please enter a valid amount."
+    if not value.is_finite():
+        return None, "Please enter a valid amount."
+    value = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if value <= 0:
+        return None, "Amount must be greater than 0."
+    if value > MAX_AMOUNT:
+        return None, "Amount must be 10,000,000 or less."
+    if category not in CATEGORIES:
+        return None, "Please choose a valid category."
+    parsed_date = parse_iso_date(expense_date)
+    if parsed_date is None:
+        return None, "Please enter a valid date."
+    if len(description) > MAX_DESCRIPTION:
+        return None, f"Description must be {MAX_DESCRIPTION} characters or fewer."
+    return {
+        "amount": float(value),
+        "category": category,
+        "date": parsed_date.isoformat(),
+        "description": description or None,
+    }, None
+
+
+def expense_form(values, error=None):
+    """Render the add-expense form with the given field values."""
+    return render_template(
+        "add_expense.html", categories=CATEGORIES, values=values, error=error
+    )
+
+
 @app.route("/profile")
 def profile():
     user_id, user = signed_in_user()
@@ -446,7 +532,9 @@ def profile():
         flash(error, "error")
     return render_template(
         "profile.html",
-        **build_profile(user_id, user, date.today(), date_from=date_from, date_to=date_to),
+        **build_profile(
+            user_id, user, date.today(), date_from=date_from, date_to=date_to
+        ),
     )
 
 
@@ -455,7 +543,9 @@ def analytics():
     user_id, user = signed_in_user()
     if user is None:
         return redirect(url_for("login"))
-    return render_template("analytics.html", **build_analytics(user_id, user, date.today()))
+    return render_template(
+        "analytics.html", **build_analytics(user_id, user, date.today())
+    )
 
 
 @app.route("/terms")
@@ -472,9 +562,40 @@ def privacy():
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
 
-@app.route("/expenses/add")
+
+@app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
-    return "Add expense — coming in Step 7"
+    user_id, user = signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if request.method == "GET":
+        return expense_form(
+            {
+                "amount": "",
+                "category": "",
+                "date": date.today().isoformat(),
+                "description": "",
+            }
+        )
+
+    values = {field: request.form.get(field, "").strip() for field in EXPENSE_FIELDS}
+    cleaned, error = validate_expense(
+        values["amount"], values["category"], values["date"], values["description"]
+    )
+    # Re-render instead of abort(): the form must come back with the input kept.
+    if error:
+        return expense_form(values, error), 400
+
+    # user_id comes from the session only; any user_id form field is ignored.
+    create_expense(
+        user_id,
+        cleaned["amount"],
+        cleaned["category"],
+        cleaned["date"],
+        cleaned["description"],
+    )
+    flash("Expense added.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/edit")

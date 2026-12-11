@@ -48,8 +48,11 @@ def add_expense(user_id, amount, category, day, description="Test"):
 
 def last_month_day():
     first = date.today().replace(day=1)
-    return first.replace(year=first.year - 1, month=12) if first.month == 1 \
+    return (
+        first.replace(year=first.year - 1, month=12)
+        if first.month == 1
         else first.replace(month=first.month - 1)
+    )
 
 
 def demo_id():
@@ -57,6 +60,7 @@ def demo_id():
 
 
 # ---------- Access ----------
+
 
 def test_analytics_redirects_to_login_when_signed_out(client):
     resp = client.get("/analytics")
@@ -81,6 +85,7 @@ def test_analytics_links_back_to_profile(client):
 
 # ---------- Content from the database ----------
 
+
 def test_analytics_shows_month_stats(client):
     html = login(client).get("/analytics").data.decode()
     assert html.count('class="profile-panel stat-card"') == 3
@@ -103,7 +108,11 @@ def test_analytics_month_over_month_change(client):
 def test_analytics_largest_expenses_ordered(client):
     html = login(client).get("/analytics").data.decode()
     section = html.split('class="largest-list"')[1].split("</ul>")[0]
-    assert section.index("New shoes") < section.index("Electricity bill") < section.index("Movie tickets")
+    assert (
+        section.index("New shoes")
+        < section.index("Electricity bill")
+        < section.index("Movie tickets")
+    )
 
 
 def test_analytics_category_table(client):
@@ -125,7 +134,11 @@ def test_analytics_charts_render(client):
 def test_analytics_only_shows_own_expenses(client):
     db.create_user("Other Person", "other@example.com", "password123")
     add_expense(demo_id(), 99999, "Bills", date.today(), "Not yours")
-    html = login(client, "other@example.com", "password123").get("/analytics").data.decode()
+    html = (
+        login(client, "other@example.com", "password123")
+        .get("/analytics")
+        .data.decode()
+    )
     assert "Not yours" not in html
     assert "No expenses this month yet." in html
     assert "₹0.00" in html

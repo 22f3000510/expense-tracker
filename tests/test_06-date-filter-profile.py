@@ -3,6 +3,7 @@
 Written from .claude/specs/06-date-filter-profile.md. Query helpers live in
 database/db.py (approved deviation from the spec's database/queries.py).
 """
+
 import calendar
 import html as html_lib
 import importlib
@@ -17,6 +18,7 @@ ERROR_MSG = "Start date must be before end date."
 
 
 # ---------------------------------------------------------------- fixtures --
+
 
 @pytest.fixture
 def app_module(tmp_path, monkeypatch):
@@ -106,6 +108,7 @@ def empty_user(client):
 
 # ----------------------------------------------------------------- helpers --
 
+
 def get_page(client, **params):
     resp = client.get("/profile", query_string=params)
     assert resp.status_code == 200, f"expected 200, got {resp.status_code}"
@@ -146,12 +149,16 @@ def custom_form_tag(page):
 
 # ------------------------------------------------------------- auth guard --
 
+
 class TestAuthGuard:
-    @pytest.mark.parametrize("query", [
-        {},
-        {"date_from": "2024-01-01", "date_to": "2024-12-31"},
-        {"date_from": "bad", "date_to": "worse"},
-    ])
+    @pytest.mark.parametrize(
+        "query",
+        [
+            {},
+            {"date_from": "2024-01-01", "date_to": "2024-12-31"},
+            {"date_from": "bad", "date_to": "worse"},
+        ],
+    )
     def test_profile_signed_out_redirects_to_login(self, client, query):
         resp = client.get("/profile", query_string=query)
         assert resp.status_code == 302, "signed-out request must redirect"
@@ -159,6 +166,7 @@ class TestAuthGuard:
 
 
 # ------------------------------------------------------- no params = all --
+
 
 class TestUnfiltered:
     def test_no_params_shows_all_expenses_like_step5(self, demo_client):
@@ -187,6 +195,7 @@ class TestUnfiltered:
 
 
 # ---------------------------------------------------------- custom range --
+
 
 class TestCustomRange:
     RANGE = {"date_from": "2024-02-01", "date_to": "2024-03-31"}
@@ -266,6 +275,7 @@ class TestCustomRange:
 
 # ------------------------------------------------------------- validation --
 
+
 class TestValidation:
     def test_reversed_range_flashes_error(self, fixed_user, client):
         page = get_page(client, date_from="2024-03-31", date_to="2024-02-01")
@@ -280,17 +290,20 @@ class TestValidation:
         page = get_page(client, date_from="2024-03-31", date_to="2024-02-01")
         assert "is-active" not in custom_form_tag(page)
 
-    @pytest.mark.parametrize("params", [
-        {"date_from": "not-a-date", "date_to": "2024-03-31"},
-        {"date_from": "2024-01-01", "date_to": "not-a-date"},
-        {"date_from": "not-a-date", "date_to": "also-bad"},
-        {"date_from": "", "date_to": ""},
-        {"date_from": "2024-02-30", "date_to": "2024-03-31"},
-        {"date_from": "2024-13-01", "date_to": "2024-14-01"},
-        {"date_from": "01/02/2024", "date_to": "31/03/2024"},
-        {"date_from": "2024-1-1", "date_to": "2024-12-31x"},
-        {"date_from": "x" * 5000, "date_to": "y" * 5000},
-    ])
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"date_from": "not-a-date", "date_to": "2024-03-31"},
+            {"date_from": "2024-01-01", "date_to": "not-a-date"},
+            {"date_from": "not-a-date", "date_to": "also-bad"},
+            {"date_from": "", "date_to": ""},
+            {"date_from": "2024-02-30", "date_to": "2024-03-31"},
+            {"date_from": "2024-13-01", "date_to": "2024-14-01"},
+            {"date_from": "01/02/2024", "date_to": "31/03/2024"},
+            {"date_from": "2024-1-1", "date_to": "2024-12-31x"},
+            {"date_from": "x" * 5000, "date_to": "y" * 5000},
+        ],
+    )
     def test_malformed_dates_fall_back_silently(self, fixed_user, client, params):
         resp = client.get("/profile", query_string=params)
         assert resp.status_code == 200, "malformed dates must not crash"
@@ -298,13 +311,18 @@ class TestValidation:
         assert stat_values(page)[:2] == ["₹1,000.00", "4"], "unfiltered view"
         assert ERROR_MSG not in page, "malformed input is silent, no flash"
 
-    @pytest.mark.parametrize("payload", [
-        "2024-01-01' OR '1'='1",
-        "'; DROP TABLE expenses; --",
-        "2024-01-01\" OR 1=1 --",
-    ])
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            "2024-01-01' OR '1'='1",
+            "'; DROP TABLE expenses; --",
+            '2024-01-01" OR 1=1 --',
+        ],
+    )
     def test_sql_injection_in_dates_is_harmless(self, fixed_user, client, payload):
-        resp = client.get("/profile", query_string={"date_from": payload, "date_to": payload})
+        resp = client.get(
+            "/profile", query_string={"date_from": payload, "date_to": payload}
+        )
         assert resp.status_code == 200
         assert stat_values(resp.data.decode())[1] == "4"
         conn = db.get_db()
@@ -325,6 +343,7 @@ class TestValidation:
 
 # ---------------------------------------------------------------- presets --
 
+
 class TestPresets:
     def test_four_presets_in_order(self, demo_client):
         labels = [l for _, _, l in preset_links(get_page(demo_client))]
@@ -343,30 +362,66 @@ class TestPresets:
         assert f"date_from={today.replace(day=1).isoformat()}" in href
         assert f"date_to={today.replace(day=last).isoformat()}" in href
 
-    @pytest.mark.parametrize("label,months", [("Last 3 Months", 3), ("Last 6 Months", 6)])
-    def test_last_n_months_link_ends_today(self, demo_client, app_module, label, months):
+    @pytest.mark.parametrize(
+        "label,months", [("Last 3 Months", 3), ("Last 6 Months", 6)]
+    )
+    def test_last_n_months_link_ends_today(
+        self, demo_client, app_module, label, months
+    ):
         today = date.today()
         href = {l: h for _, h, l in preset_links(get_page(demo_client))}[label]
         assert f"date_from={app_module.months_ago(today, months).isoformat()}" in href
         assert f"date_to={today.isoformat()}" in href
 
-    @pytest.mark.parametrize("label,must_have,must_not_have", [
-        ("This Month",
-         {"pz-today", "pz-month-start", "pz-month-end"},
-         {"pz-edge-3m", "pz-before-3m", "pz-edge-6m", "pz-before-6m", "pz-ancient"}),
-        ("Last 3 Months",
-         {"pz-today", "pz-month-start", "pz-edge-3m"},
-         {"pz-before-3m", "pz-before-6m", "pz-ancient"}),
-        ("Last 6 Months",
-         {"pz-today", "pz-month-start", "pz-edge-3m", "pz-before-3m", "pz-edge-6m"},
-         {"pz-before-6m", "pz-ancient"}),
-        ("All Time",
-         {"pz-today", "pz-edge-3m", "pz-before-3m", "pz-edge-6m",
-          "pz-before-6m", "pz-ancient", "pz-month-start", "pz-month-end"},
-         set()),
-    ])
+    @pytest.mark.parametrize(
+        "label,must_have,must_not_have",
+        [
+            (
+                "This Month",
+                {"pz-today", "pz-month-start", "pz-month-end"},
+                {
+                    "pz-edge-3m",
+                    "pz-before-3m",
+                    "pz-edge-6m",
+                    "pz-before-6m",
+                    "pz-ancient",
+                },
+            ),
+            (
+                "Last 3 Months",
+                {"pz-today", "pz-month-start", "pz-edge-3m"},
+                {"pz-before-3m", "pz-before-6m", "pz-ancient"},
+            ),
+            (
+                "Last 6 Months",
+                {
+                    "pz-today",
+                    "pz-month-start",
+                    "pz-edge-3m",
+                    "pz-before-3m",
+                    "pz-edge-6m",
+                },
+                {"pz-before-6m", "pz-ancient"},
+            ),
+            (
+                "All Time",
+                {
+                    "pz-today",
+                    "pz-edge-3m",
+                    "pz-before-3m",
+                    "pz-edge-6m",
+                    "pz-before-6m",
+                    "pz-ancient",
+                    "pz-month-start",
+                    "pz-month-end",
+                },
+                set(),
+            ),
+        ],
+    )
     def test_following_preset_link_filters_transactions(
-            self, preset_user, client, label, must_have, must_not_have):
+        self, preset_user, client, label, must_have, must_not_have
+    ):
         home = get_page(client)
         href = {l: h for _, h, l in preset_links(home)}[label]
         resp = client.get(href)
@@ -377,7 +432,9 @@ class TestPresets:
         for desc in must_not_have:
             assert desc not in body, f"{desc} must be excluded under '{label}'"
 
-    @pytest.mark.parametrize("label", ["This Month", "Last 3 Months", "Last 6 Months", "All Time"])
+    @pytest.mark.parametrize(
+        "label", ["This Month", "Last 3 Months", "Last 6 Months", "All Time"]
+    )
     def test_active_preset_highlighted_after_click(self, preset_user, client, label):
         href = {l: h for _, h, l in preset_links(get_page(client))}[label]
         page = client.get(href).data.decode()
@@ -408,21 +465,28 @@ class TestPresets:
 
 # ----------------------------------------------------------- months_ago --
 
+
 class TestMonthsAgo:
-    @pytest.mark.parametrize("today,months,expected", [
-        (date(2024, 5, 15), 3, date(2024, 2, 15)),
-        (date(2024, 5, 31), 3, date(2024, 2, 29)),   # clamped, leap year
-        (date(2025, 5, 31), 3, date(2025, 2, 28)),   # clamped, non-leap
-        (date(2024, 8, 31), 6, date(2024, 2, 29)),
-        (date(2024, 2, 10), 3, date(2023, 11, 10)),  # crosses year boundary
-        (date(2024, 1, 31), 6, date(2023, 7, 31)),
-        (date(2024, 3, 31), 1, date(2024, 2, 29)),
-    ])
-    def test_months_ago_clamps_to_month_length(self, app_module, today, months, expected):
+    @pytest.mark.parametrize(
+        "today,months,expected",
+        [
+            (date(2024, 5, 15), 3, date(2024, 2, 15)),
+            (date(2024, 5, 31), 3, date(2024, 2, 29)),  # clamped, leap year
+            (date(2025, 5, 31), 3, date(2025, 2, 28)),  # clamped, non-leap
+            (date(2024, 8, 31), 6, date(2024, 2, 29)),
+            (date(2024, 2, 10), 3, date(2023, 11, 10)),  # crosses year boundary
+            (date(2024, 1, 31), 6, date(2023, 7, 31)),
+            (date(2024, 3, 31), 1, date(2024, 2, 29)),
+        ],
+    )
+    def test_months_ago_clamps_to_month_length(
+        self, app_module, today, months, expected
+    ):
         assert app_module.months_ago(today, months) == expected
 
 
 # ------------------------------------------------------- data isolation --
+
 
 class TestDataIsolation:
     def test_filter_only_counts_current_users_expenses(self, fixed_user, client):
@@ -446,6 +510,7 @@ class TestDataIsolation:
                 return conn.execute("SELECT COUNT(*) FROM expenses").fetchone()[0]
             finally:
                 conn.close()
+
         before = total_rows()
         get_page(client, date_from="2024-01-01", date_to="2024-02-01")
         get_page(client, date_from="2024-03-01", date_to="2024-01-01")
@@ -453,6 +518,7 @@ class TestDataIsolation:
 
 
 # --------------------------------------------------------- query helpers --
+
 
 class TestQueryHelpers:
     @pytest.fixture
@@ -503,7 +569,9 @@ class TestQueryHelpers:
         assert got == {"Food": 400.00, "Transport": 200.00, "Shopping": 400.00}
 
     def test_get_category_totals_between_empty_range(self, uid):
-        assert list(db.get_category_totals_between(uid, "1999-01-01", "1999-02-01")) == []
+        assert (
+            list(db.get_category_totals_between(uid, "1999-01-01", "1999-02-01")) == []
+        )
 
     def test_get_category_totals_between_largest_first(self, uid):
         rows = db.get_category_totals_between(uid, "2024-01-01", "2024-03-31")
@@ -519,7 +587,9 @@ class TestQueryHelpers:
         assert [r["description"] for r in rows] == ["h-3", "h-2"]
 
     def test_get_recent_expenses_limit_applies_within_range(self, uid):
-        rows = db.get_recent_expenses(uid, limit=1, date_from="2024-01-01", date_to="2024-03-31")
+        rows = db.get_recent_expenses(
+            uid, limit=1, date_from="2024-01-01", date_to="2024-03-31"
+        )
         assert [r["description"] for r in rows] == ["h-3"]
 
     def test_get_recent_expenses_default_limit_is_ten(self, uid):
@@ -532,4 +602,11 @@ class TestQueryHelpers:
         assert [r["description"] for r in rows] == ["h-2"]
 
     def test_get_recent_expenses_empty_range(self, uid):
-        assert list(db.get_recent_expenses(uid, date_from="1999-01-01", date_to="1999-02-01")) == []
+        assert (
+            list(
+                db.get_recent_expenses(
+                    uid, date_from="1999-01-01", date_to="1999-02-01"
+                )
+            )
+            == []
+        )

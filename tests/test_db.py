@@ -25,14 +25,18 @@ def query(sql, params=()):
 
 
 def test_tables_exist(db_path):
-    names = {r["name"] for r in query("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    names = {
+        r["name"] for r in query("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
     assert {"users", "expenses"} <= names
 
 
 def test_init_db_idempotent(db_path):
     db.init_db()
     db.init_db()
-    names = {r["name"] for r in query("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    names = {
+        r["name"] for r in query("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
     assert {"users", "expenses"} <= names
 
 
