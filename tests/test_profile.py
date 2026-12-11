@@ -170,7 +170,9 @@ def month_bounds(today):
 
 
 def test_no_params_shows_all_time(logged_in):
-    add_expense(demo_id(), 100, "Food", date.today() - timedelta(days=400), "Ancient lunch")
+    add_expense(
+        demo_id(), 100, "Food", date.today() - timedelta(days=400), "Ancient lunch"
+    )
     html = profile_html(logged_in)
     assert "Ancient lunch" in table_body(html)
     assert stat_values(html)[:2] == ["₹5,051.24", "9"]
@@ -180,19 +182,24 @@ def test_no_params_shows_all_time(logged_in):
 def test_this_month_preset_filters_all_sections(logged_in):
     first, last = month_bounds(date.today())
     add_expense(demo_id(), 999, "Health", first - timedelta(days=1), "Last month pills")
-    html = profile_html(logged_in, date_from=first.isoformat(), date_to=last.isoformat())
+    html = profile_html(
+        logged_in, date_from=first.isoformat(), date_to=last.isoformat()
+    )
     assert stat_values(html)[:2] == [SEED_TOTAL, "8"]
     assert "Last month pills" not in table_body(html)
     assert "₹450.00" in html  # Health in the legend: seed only
-    assert "₹1,449.00" not in html  # seed Health 450 + last month's 999 would sum to this
+    assert (
+        "₹1,449.00" not in html
+    )  # seed Health 450 + last month's 999 would sum to this
 
 
 def test_last_3_months_window(logged_in):
     today = date.today()
     add_expense(demo_id(), 10, "Food", today - timedelta(days=80), "Inside three")
     add_expense(demo_id(), 10, "Food", today - timedelta(days=100), "Outside three")
-    html = profile_html(logged_in, date_from=months_ago(today, 3).isoformat(),
-                        date_to=today.isoformat())
+    html = profile_html(
+        logged_in, date_from=months_ago(today, 3).isoformat(), date_to=today.isoformat()
+    )
     assert "Inside three" in html
     assert "Outside three" not in html
 
@@ -201,8 +208,9 @@ def test_last_6_months_window(logged_in):
     today = date.today()
     add_expense(demo_id(), 10, "Food", today - timedelta(days=170), "Inside six")
     add_expense(demo_id(), 10, "Food", today - timedelta(days=200), "Outside six")
-    html = profile_html(logged_in, date_from=months_ago(today, 6).isoformat(),
-                        date_to=today.isoformat())
+    html = profile_html(
+        logged_in, date_from=months_ago(today, 6).isoformat(), date_to=today.isoformat()
+    )
     assert "Inside six" in html
     assert "Outside six" not in html
 
@@ -212,8 +220,14 @@ def test_preset_links_use_computed_ranges(logged_in):
     first, last = month_bounds(today)
     html = profile_html(logged_in)
     assert f"date_from={first.isoformat()}&amp;date_to={last.isoformat()}" in html
-    assert f"date_from={months_ago(today, 3).isoformat()}&amp;date_to={today.isoformat()}" in html
-    assert f"date_from={months_ago(today, 6).isoformat()}&amp;date_to={today.isoformat()}" in html
+    assert (
+        f"date_from={months_ago(today, 3).isoformat()}&amp;date_to={today.isoformat()}"
+        in html
+    )
+    assert (
+        f"date_from={months_ago(today, 6).isoformat()}&amp;date_to={today.isoformat()}"
+        in html
+    )
 
 
 def test_all_time_link_has_no_query_params(logged_in):
@@ -249,14 +263,18 @@ def test_reversed_range_flashes_and_falls_back(logged_in):
     assert stat_values(html)[:2] == [SEED_TOTAL, "8"]
 
 
-@pytest.mark.parametrize("date_from, date_to", [
-    ("not-a-date", "2026-12-01"),
-    ("2026-12-01", "not-a-date"),
-    ("2026-13-40", "also-bad"),
-])
+@pytest.mark.parametrize(
+    "date_from, date_to",
+    [
+        ("not-a-date", "2026-12-01"),
+        ("2026-12-01", "not-a-date"),
+        ("2026-13-40", "also-bad"),
+    ],
+)
 def test_malformed_date_falls_back_silently(logged_in, date_from, date_to):
-    resp = logged_in.get("/profile", query_string={"date_from": date_from,
-                                                   "date_to": date_to})
+    resp = logged_in.get(
+        "/profile", query_string={"date_from": date_from, "date_to": date_to}
+    )
     assert resp.status_code == 200
     html = resp.data.decode()
     assert "Start date must be before end date." not in html
@@ -274,7 +292,9 @@ def test_active_preset_is_highlighted(logged_in):
     assert active == ["All Time"]
 
     first, last = month_bounds(date.today())
-    html = profile_html(logged_in, date_from=first.isoformat(), date_to=last.isoformat())
+    html = profile_html(
+        logged_in, date_from=first.isoformat(), date_to=last.isoformat()
+    )
     active = re.findall(r'class="filter-preset is-active"[^>]*>([^<]+)</a>', html)
     assert active == ["This Month"]
 
@@ -297,7 +317,9 @@ def test_empty_range_shows_zero_state(logged_in):
 
 def test_amounts_keep_rupee_symbol_when_filtered(logged_in):
     first, last = month_bounds(date.today())
-    html = profile_html(logged_in, date_from=first.isoformat(), date_to=last.isoformat())
+    html = profile_html(
+        logged_in, date_from=first.isoformat(), date_to=last.isoformat()
+    )
     assert stat_values(html)[0].startswith("₹")
     assert "₹" in table_body(html)
 

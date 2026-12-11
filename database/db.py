@@ -133,6 +133,7 @@ def create_user(name, email, password):
 # Months are 'YYYY-MM' strings, years 'YYYY'; expense dates are ISO.  #
 # ------------------------------------------------------------------ #
 
+
 def _fetch_all(sql, params):
     conn = get_db()
     try:

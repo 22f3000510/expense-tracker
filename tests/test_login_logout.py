@@ -50,6 +50,7 @@ def session_data(client):
 # GET /login                                                          #
 # ------------------------------------------------------------------ #
 
+
 def test_get_login_renders_form_with_url_for_action(client):
     resp = client.get("/login")
     assert resp.status_code == 200
@@ -71,6 +72,7 @@ def test_get_login_while_signed_in_redirects_to_landing(client):
 # ------------------------------------------------------------------ #
 # POST /login — success                                               #
 # ------------------------------------------------------------------ #
+
 
 def test_login_success_redirects_to_landing(client):
     resp = login(client)
@@ -118,6 +120,7 @@ def test_login_clears_preexisting_session_keys(client):
 # POST /login — failure                                               #
 # ------------------------------------------------------------------ #
 
+
 def test_wrong_password_rerenders_with_generic_error(client):
     resp = login(client, password="wrong-password")
     assert resp.status_code == 401
@@ -139,6 +142,7 @@ def test_unknown_or_malformed_email_gets_same_error(client, email):
 # ------------------------------------------------------------------ #
 # GET /logout                                                         #
 # ------------------------------------------------------------------ #
+
 
 def test_logout_clears_session_and_redirects(client):
     login(client)
@@ -169,10 +173,15 @@ def test_logout_when_signed_out_still_redirects(client):
 # Integration with registration                                       #
 # ------------------------------------------------------------------ #
 
+
 def test_register_then_login(client):
     client.post(
         "/register",
-        data={"name": "New User", "email": "new@example.com", "password": "password123"},
+        data={
+            "name": "New User",
+            "email": "new@example.com",
+            "password": "password123",
+        },
     )
     page = client.get("/login")
     assert page.data.count(b"Account created, please sign in.") == 1
@@ -186,7 +195,11 @@ def test_register_then_login(client):
 def test_user_name_is_escaped_in_navbar_and_flash(client):
     client.post(
         "/register",
-        data={"name": "<b>x</b>", "email": "xss@example.com", "password": "password123"},
+        data={
+            "name": "<b>x</b>",
+            "email": "xss@example.com",
+            "password": "password123",
+        },
     )
     client.get("/login")  # consume the "Account created" flash
     resp = login(client, email="xss@example.com", password="password123", follow=True)
