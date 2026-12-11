@@ -688,4 +688,12 @@ def delete_expense(id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5001)
+    # Railway injects RAILWAY_ENVIRONMENT and PORT. There we listen on all
+    # interfaces with the debugger off (it would allow remote code
+    # execution); locally we keep the debugger on, bound to localhost:5001.
+    on_railway = "RAILWAY_ENVIRONMENT" in os.environ
+    app.run(
+        host="0.0.0.0" if on_railway else "127.0.0.1",
+        port=int(os.environ.get("PORT", 5001)),
+        debug=not on_railway,
+    )
