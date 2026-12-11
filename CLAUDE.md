@@ -100,7 +100,7 @@ pytest -s
 | `GET /analytics` | Implemented — Step 5 (logged-in only; renders `analytics.html`: month stats, charts, category table) |
 | `GET/POST /expenses/add` | Implemented — Step 7 (logged-in only; validates amount/category/date/description, saves via `create_expense`, flashes and redirects to profile; invalid input re-renders the form with 400) |
 | `GET/POST /expenses/<id>/edit` | Implemented — Step 8 (logged-in, owner only; pre-filled form via shared `partials/expense_fields.html`, reuses `validate_expense`, `update_expense` filters on `user_id` in SQL; missing or not-yours → 404; invalid input re-renders with 400; flashes and redirects to profile) |
-| `GET /expenses/<id>/delete` | Stub — Step 9 |
+| `GET/POST /expenses/<id>/delete` | Implemented — Step 9 (logged-in, owner only; GET shows the `delete_expense.html` confirmation page and never deletes; POST runs `remove_expense`, which filters on `user_id` in SQL; missing or not-yours → 404; flashes "Expense deleted." and redirects to profile) |
 
 `/profile` date filter (Step 6):
 - Optional `date_from` / `date_to` query params, inclusive `YYYY-MM-DD`; they filter stats, breakdown and transactions

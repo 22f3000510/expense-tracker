@@ -28,6 +28,8 @@
                     <a href="{{ url_for('profile') }}" class="btn-ghost form-cancel">Cancel</a>
                 </div>
             </form>
+
+            <a href="{{ url_for('delete_expense', id=expense_id) }}" class="form-delete-link">Delete this expense</a>
         </div>
 
     </div>
