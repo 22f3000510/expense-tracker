@@ -99,7 +99,7 @@ pytest -s
 | `GET /profile` | Implemented — Steps 5–6 (logged-in only; renders `profile.html` from the user's DB data, links to analytics; date filter, see below) |
 | `GET /analytics` | Implemented — Step 5 (logged-in only; renders `analytics.html`: month stats, charts, category table) |
 | `GET/POST /expenses/add` | Implemented — Step 7 (logged-in only; validates amount/category/date/description, saves via `create_expense`, flashes and redirects to profile; invalid input re-renders the form with 400) |
-| `GET /expenses/<id>/edit` | Stub — Step 8 |
+| `GET/POST /expenses/<id>/edit` | Implemented — Step 8 (logged-in, owner only; pre-filled form via shared `partials/expense_fields.html`, reuses `validate_expense`, `update_expense` filters on `user_id` in SQL; missing or not-yours → 404; invalid input re-renders with 400; flashes and redirects to profile) |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |
 
 `/profile` date filter (Step 6):

@@ -146,6 +146,38 @@ def create_expense(user_id, amount, category, expense_date, description):
         conn.close()
 
 
+def get_expense(user_id, expense_id):
+    """Return one of the user's expenses, or None if it is missing or not theirs."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses "
+            "WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def update_expense(user_id, expense_id, amount, category, expense_date, description):
+    """Update one of the user's expenses; return True if a row was updated.
+
+    Ownership is part of the WHERE clause, so another user's expense is never
+    touched. An empty description is stored as NULL.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
+            "WHERE id = ? AND user_id = ?",
+            (amount, category, expense_date, description or None, expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
 # ------------------------------------------------------------------ #
 # Profile and analytics queries                                       #
 # Months are 'YYYY-MM' strings, years 'YYYY'; expense dates are ISO.  #

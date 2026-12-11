@@ -6,7 +6,16 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from werkzeug.security import check_password_hash
 
 from database.db import (
@@ -16,6 +25,7 @@ from database.db import (
     get_category_totals,
     get_category_totals_between,
     get_daily_totals,
+    get_expense,
     get_largest_expenses,
     get_month_summary,
     get_monthly_totals,
@@ -25,6 +35,7 @@ from database.db import (
     get_user_by_id,
     init_db,
     seed_db,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -238,6 +249,7 @@ def axis_label(value):
 def expense_view(row):
     """Turn an expenses row into the dict the templates expect."""
     return {
+        "id": row["id"],
         "date": date.fromisoformat(row["date"]),
         "description": row["description"] or "No description",
         "category": row["category"],
@@ -515,11 +527,29 @@ def validate_expense(amount, category, expense_date, description):
     }, None
 
 
-def expense_form(values, error=None):
-    """Render the add-expense form with the given field values."""
+def expense_form(template, values, error=None, **extra):
+    """Render an expense form (add or edit) with the given field values."""
     return render_template(
-        "add_expense.html", categories=CATEGORIES, values=values, error=error
+        template, categories=CATEGORIES, values=values, error=error, **extra
     )
+
+
+def submitted_expense_values():
+    """Return the expense fields from the posted form, stripped.
+
+    Only EXPENSE_FIELDS are read: id and user_id never come from the form.
+    """
+    return {field: request.form.get(field, "").strip() for field in EXPENSE_FIELDS}
+
+
+def expense_form_values(row):
+    """Turn a stored expense row into the edit form's string values."""
+    return {
+        "amount": f"{row['amount']:.2f}",
+        "category": row["category"],
+        "date": row["date"],
+        "description": row["description"] or "",
+    }
 
 
 @app.route("/profile")
@@ -570,21 +600,22 @@ def add_expense():
         return redirect(url_for("login"))
     if request.method == "GET":
         return expense_form(
+            "add_expense.html",
             {
                 "amount": "",
                 "category": "",
                 "date": date.today().isoformat(),
                 "description": "",
-            }
+            },
         )
 
-    values = {field: request.form.get(field, "").strip() for field in EXPENSE_FIELDS}
+    values = submitted_expense_values()
     cleaned, error = validate_expense(
         values["amount"], values["category"], values["date"], values["description"]
     )
     # Re-render instead of abort(): the form must come back with the input kept.
     if error:
-        return expense_form(values, error), 400
+        return expense_form("add_expense.html", values, error), 400
 
     # user_id comes from the session only; any user_id form field is ignored.
     create_expense(
@@ -598,9 +629,40 @@ def add_expense():
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    user_id, user = signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    # Checked before validation: a missing expense and another user's expense
+    # both get 404, so the response never reveals which ids exist.
+    row = get_expense(user_id, id)
+    if row is None:
+        abort(404)
+    if request.method == "GET":
+        return expense_form(
+            "edit_expense.html", expense_form_values(row), expense_id=id
+        )
+
+    values = submitted_expense_values()
+    cleaned, error = validate_expense(
+        values["amount"], values["category"], values["date"], values["description"]
+    )
+    if error:
+        return expense_form("edit_expense.html", values, error, expense_id=id), 400
+
+    updated = update_expense(
+        user_id,
+        id,
+        cleaned["amount"],
+        cleaned["category"],
+        cleaned["date"],
+        cleaned["description"],
+    )
+    if not updated:  # deleted between the check above and the update
+        abort(404)
+    flash("Expense updated.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/delete")
