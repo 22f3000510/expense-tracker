@@ -102,13 +102,14 @@
         </div>
 
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="transactions-title">
-            <table class="transactions">
+            <table class="transactions transactions-editable">
                 <thead>
                     <tr>
                         <th scope="col">Date</th>
                         <th scope="col">Description</th>
                         <th scope="col">Category</th>
                         <th scope="col" class="col-amount">Amount</th>
+                        <th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -120,10 +121,13 @@
                         <td class="col-desc">{{ tx.description }}</td>
                         <td class="col-category"><span class="category-badge cat-{{ tx.category | lower }}">{{ tx.category }}</span></td>
                         <td class="col-amount">{{ money(tx.amount) }}</td>
+                        <td class="col-actions">
+                            <a class="tx-edit" href="{{ url_for('edit_expense', id=tx.id) }}" aria-label="Edit {{ tx.description }}">Edit</a>
+                        </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td class="transactions-empty" colspan="4">No transactions in this period.</td>
+                        <td class="transactions-empty" colspan="5">No transactions in this period.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
