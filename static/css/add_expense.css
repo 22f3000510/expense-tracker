@@ -1,0 +1,39 @@
+/* Add-expense page — builds on the shared .auth-* and .form-* styles in style.css */
+
+/* Native select arrows vary by browser; draw our own so it matches the inputs */
+.form-select {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 2.25rem;
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+        linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+    background-position:
+        calc(100% - 1.1rem) 50%,
+        calc(100% - 0.8rem) 50%;
+    background-size: 0.3rem 0.3rem;
+    background-repeat: no-repeat;
+}
+
+.form-optional {
+    color: var(--ink-faint);
+    font-weight: 400;
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.form-actions .btn-submit {
+    flex: 1;
+    margin-top: 0;
+}
+
+.form-cancel {
+    font-family: var(--font-body);
+    text-align: center;
+    cursor: pointer;
+}

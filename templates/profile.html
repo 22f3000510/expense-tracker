@@ -44,7 +44,10 @@
                     Member since
                     <time datetime="{{ user.member_since.isoformat() }}">{{ user.member_since.strftime('%B %Y') }}</time>
                 </p>
-                <a class="btn-primary profile-analytics-link" href="{{ url_for('analytics') }}">View analytics</a>
+                <div class="profile-actions">
+                    <a class="btn-primary profile-action-link" href="{{ url_for('add_expense') }}">Add expense</a>
+                    <a class="btn-ghost profile-action-link" href="{{ url_for('analytics') }}">View analytics</a>
+                </div>
             </div>
         </div>
 

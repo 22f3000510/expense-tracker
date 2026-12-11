@@ -128,6 +128,24 @@ def create_user(name, email, password):
         conn.close()
 
 
+def create_expense(user_id, amount, category, expense_date, description):
+    """Insert one expense for a user and return its id.
+
+    expense_date is an ISO 'YYYY-MM-DD' string; an empty description is stored as NULL.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "INSERT INTO expenses (user_id, amount, category, date, description) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (user_id, amount, category, expense_date, description or None),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
 # ------------------------------------------------------------------ #
 # Profile and analytics queries                                       #
 # Months are 'YYYY-MM' strings, years 'YYYY'; expense dates are ISO.  #

@@ -4,11 +4,14 @@ import os
 import re
 import sqlite3
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from database.db import (
+    CATEGORIES,
+    create_expense,
     create_user,
     get_category_totals,
     get_category_totals_between,
@@ -31,6 +34,9 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DUPLICATE_EMAIL_ERROR = "An account with that email already exists."
 INVALID_LOGIN_ERROR = "Invalid email or password."
 DATE_ORDER_ERROR = "Start date must be before end date."
+MAX_AMOUNT = Decimal("10000000")
+MAX_DESCRIPTION = 200
+EXPENSE_FIELDS = ("amount", "category", "date", "description")
 
 with app.app_context():
     init_db()
@@ -476,6 +482,46 @@ def signed_in_user():
     return user_id, user
 
 
+def validate_expense(amount, category, expense_date, description):
+    """Return (cleaned_values, None) for valid expense input, else (None, error).
+
+    Inputs are stripped strings from the form. The amount is rounded half-up
+    to 2 decimal places with Decimal, since float round() gets cases like
+    2.675 wrong.
+    """
+    try:
+        value = Decimal(amount)
+    except InvalidOperation:
+        return None, "Please enter a valid amount."
+    if not value.is_finite():
+        return None, "Please enter a valid amount."
+    value = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if value <= 0:
+        return None, "Amount must be greater than 0."
+    if value > MAX_AMOUNT:
+        return None, "Amount must be 10,000,000 or less."
+    if category not in CATEGORIES:
+        return None, "Please choose a valid category."
+    parsed_date = parse_iso_date(expense_date)
+    if parsed_date is None:
+        return None, "Please enter a valid date."
+    if len(description) > MAX_DESCRIPTION:
+        return None, f"Description must be {MAX_DESCRIPTION} characters or fewer."
+    return {
+        "amount": float(value),
+        "category": category,
+        "date": parsed_date.isoformat(),
+        "description": description or None,
+    }, None
+
+
+def expense_form(values, error=None):
+    """Render the add-expense form with the given field values."""
+    return render_template(
+        "add_expense.html", categories=CATEGORIES, values=values, error=error
+    )
+
+
 @app.route("/profile")
 def profile():
     user_id, user = signed_in_user()
@@ -517,9 +563,39 @@ def privacy():
 # ------------------------------------------------------------------ #
 
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
-    return "Add expense — coming in Step 7"
+    user_id, user = signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if request.method == "GET":
+        return expense_form(
+            {
+                "amount": "",
+                "category": "",
+                "date": date.today().isoformat(),
+                "description": "",
+            }
+        )
+
+    values = {field: request.form.get(field, "").strip() for field in EXPENSE_FIELDS}
+    cleaned, error = validate_expense(
+        values["amount"], values["category"], values["date"], values["description"]
+    )
+    # Re-render instead of abort(): the form must come back with the input kept.
+    if error:
+        return expense_form(values, error), 400
+
+    # user_id comes from the session only; any user_id form field is ignored.
+    create_expense(
+        user_id,
+        cleaned["amount"],
+        cleaned["category"],
+        cleaned["date"],
+        cleaned["description"],
+    )
+    flash("Expense added.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/edit")

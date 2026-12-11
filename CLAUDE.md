@@ -98,7 +98,7 @@ pytest -s
 | `GET /logout` | Implemented — Step 3 (clears session, redirects to landing) |
 | `GET /profile` | Implemented — Steps 5–6 (logged-in only; renders `profile.html` from the user's DB data, links to analytics; date filter, see below) |
 | `GET /analytics` | Implemented — Step 5 (logged-in only; renders `analytics.html`: month stats, charts, category table) |
-| `GET /expenses/add` | Stub — Step 7 |
+| `GET/POST /expenses/add` | Implemented — Step 7 (logged-in only; validates amount/category/date/description, saves via `create_expense`, flashes and redirects to profile; invalid input re-renders the form with 400) |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |
 
