@@ -14,15 +14,6 @@
 /* Let children shrink below their content width (the table scrolls instead) */
 .profile-page > * { min-width: 0; }
 
-/* Category colour hook: every element tagged with a category reads --cat */
-.cat-food          { --cat: var(--cat-food); }
-.cat-transport     { --cat: var(--cat-transport); }
-.cat-bills         { --cat: var(--cat-bills); }
-.cat-health        { --cat: var(--cat-health); }
-.cat-entertainment { --cat: var(--cat-entertainment); }
-.cat-shopping      { --cat: var(--cat-shopping); }
-.cat-other         { --cat: var(--cat-other); }
-
 /* ---------- Header: identity + stats, set directly on the paper ---------- */
 
 .profile-header {
@@ -235,7 +226,7 @@
 }
 
 /* Edit column — profile table only (analytics reuses .transactions) */
-.transactions-editable { min-width: 37rem; }
+.transactions-editable { min-width: 40rem; }
 
 .transactions .col-actions {
     width: 1%;
@@ -261,15 +252,23 @@
     border-radius: var(--radius-sm);
 }
 
-.category-badge {
+.tx-delete {
     display: inline-block;
-    padding: 0.2rem 0.65rem;
-    border-radius: 999px;
-    font-size: 0.8rem;
+    padding: 0.15rem 0;
+    font-size: 0.825rem;
     font-weight: 500;
-    color: var(--cat);
-    background: color-mix(in srgb, var(--cat) 11%, var(--paper-card));
+    color: var(--ink-muted);
 }
+
+.tx-delete:hover { color: var(--danger); text-decoration: underline; }
+
+.tx-delete:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+.col-actions a + a { margin-left: 0.75rem; }
 
 /* ---------- Date filter ---------- */
 
@@ -402,6 +401,8 @@
         padding: 0;
         align-self: center;
     }
+    .transactions-editable .col-actions a { padding: 0.5rem 0; }
+    .transactions-editable .col-actions a + a { margin-left: 1rem; }
 
     .profile-filter { flex-direction: column; align-items: stretch; }
     .filter-custom .filter-field { flex: 1; }

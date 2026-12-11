@@ -34,6 +34,7 @@ from database.db import (
     get_user_by_email,
     get_user_by_id,
     init_db,
+    remove_expense,
     seed_db,
     update_expense,
 )
@@ -665,9 +666,25 @@ def edit_expense(id):
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["GET", "POST"])
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    user_id, user = signed_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    # Same 404 for a missing expense and another user's, for both methods.
+    row = get_expense(user_id, id)
+    if row is None:
+        abort(404)
+    if request.method == "GET":  # confirmation page only; GET never deletes
+        return render_template(
+            "delete_expense.html",
+            expense=expense_view(row),
+            amount_label=money(row["amount"]),
+        )
+    if not remove_expense(user_id, id):  # vanished between the check and delete
+        abort(404)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("profile"))
 
 
 if __name__ == "__main__":

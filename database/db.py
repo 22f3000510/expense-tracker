@@ -178,6 +178,24 @@ def update_expense(user_id, expense_id, amount, category, expense_date, descript
         conn.close()
 
 
+def remove_expense(user_id, expense_id):
+    """Delete one of the user's expenses; return True if a row was deleted.
+
+    Ownership is part of the WHERE clause, so another user's expense is never
+    touched.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
 # ------------------------------------------------------------------ #
 # Profile and analytics queries                                       #
 # Months are 'YYYY-MM' strings, years 'YYYY'; expense dates are ISO.  #
