@@ -177,12 +177,47 @@ def get_category_totals(user_id, month):
     )
 
 
-def get_recent_expenses(user_id, limit=10):
-    """Return a user's newest expenses, newest first."""
+def _date_range_clause(date_from=None, date_to=None):
+    """Return (sql, params) limiting `date` to an inclusive ISO range.
+
+    The filter applies only when both bounds are given; otherwise ('', ()).
+    Callers (app.resolve_date_filter) guarantee both bounds or neither, so a
+    lone bound is deliberately ignored rather than treated as open-ended.
+    """
+    if date_from and date_to:
+        return " AND date BETWEEN ? AND ?", (date_from, date_to)
+    return "", ()
+
+
+def get_summary(user_id, date_from=None, date_to=None):
+    """Return (total, count) of a user's expenses, optionally within a date range."""
+    clause, range_params = _date_range_clause(date_from, date_to)
+    row = _fetch_all(
+        "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count "
+        "FROM expenses WHERE user_id = ?" + clause,
+        (user_id, *range_params),
+    )[0]
+    return row["total"], row["count"]
+
+
+def get_category_totals_between(user_id, date_from=None, date_to=None):
+    """Return per-category total and count, largest first, optionally date-limited."""
+    clause, range_params = _date_range_clause(date_from, date_to)
+    return _fetch_all(
+        "SELECT category, SUM(amount) AS total, COUNT(*) AS count "
+        "FROM expenses WHERE user_id = ?" + clause + " "
+        "GROUP BY category ORDER BY total DESC, category",
+        (user_id, *range_params),
+    )
+
+
+def get_recent_expenses(user_id, limit=10, *, date_from=None, date_to=None):
+    """Return a user's newest expenses, newest first, optionally date-limited."""
+    clause, range_params = _date_range_clause(date_from, date_to)
     return _fetch_all(
         "SELECT id, amount, category, date, description FROM expenses "
-        "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
-        (user_id, limit),
+        "WHERE user_id = ?" + clause + " ORDER BY date DESC, id DESC LIMIT ?",
+        (user_id, *range_params, limit),
     )
 
 

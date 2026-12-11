@@ -96,11 +96,16 @@ pytest -s
 | `GET/POST /register` | Implemented — Step 2 (validates, hashes password, creates user, redirects to login) |
 | `GET/POST /login` | Implemented — Step 3 (checks password hash, starts session, redirects to landing) |
 | `GET /logout` | Implemented — Step 3 (clears session, redirects to landing) |
-| `GET /profile` | Implemented — Step 5 (logged-in only; renders `profile.html` from the user's DB data, links to analytics) |
+| `GET /profile` | Implemented — Steps 5–6 (logged-in only; renders `profile.html` from the user's DB data, links to analytics; date filter, see below) |
 | `GET /analytics` | Implemented — Step 5 (logged-in only; renders `analytics.html`: month stats, charts, category table) |
 | `GET /expenses/add` | Stub — Step 7 |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |
+
+`/profile` date filter (Step 6):
+- Optional `date_from` / `date_to` query params, inclusive `YYYY-MM-DD`; they filter stats, breakdown and transactions
+- Presets: This Month (1st–last day), Last 3 Months, Last 6 Months, All Time (bare `/profile`)
+- Missing, partial or malformed params → All Time; reversed range → flash error + All Time
 
 **Do not implement a stub route unless the active task explicitly targets that step.**
 

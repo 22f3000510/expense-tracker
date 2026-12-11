@@ -244,6 +244,78 @@
     background: color-mix(in srgb, var(--cat) 11%, var(--paper-card));
 }
 
+/* ---------- Date filter ---------- */
+
+.profile-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.filter-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.filter-preset {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+    text-decoration: none;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.filter-preset:hover { color: var(--ink); border-color: var(--ink-muted); }
+
+.filter-preset.is-active,
+.filter-custom.is-active .form-input {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-light);
+}
+
+.filter-custom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.75rem;
+    color: var(--ink-muted);
+}
+
+.filter-custom .form-input {
+    width: auto;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.85rem;
+}
+
+.filter-apply {
+    padding: 0.45rem 1rem;
+    font-size: 0.85rem;
+}
+
+.transactions-empty {
+    text-align: center;
+    color: var(--ink-muted);
+    padding: 1.5rem 0;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 760px) {
@@ -289,6 +361,11 @@
     .transactions .col-amount   { grid-area: amount; }
     .transactions .col-date     { grid-area: date; font-size: 0.85rem; }
     .transactions .col-category { grid-area: category; justify-self: end; }
+    .transactions .transactions-empty { grid-column: 1 / -1; }
+
+    .profile-filter { flex-direction: column; align-items: stretch; }
+    .filter-custom .filter-field { flex: 1; }
+    .filter-custom .form-input { width: 100%; }
 }
 
 /* ---------- Link to the analytics page ---------- */
