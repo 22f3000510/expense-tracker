@@ -11,6 +11,29 @@
 {% block content %}
 <div class="profile-page">
 
+    <section class="profile-filter" aria-label="Filter by date">
+        <nav class="filter-presets" aria-label="Date presets">
+            {% for preset in presets %}
+            <a class="filter-preset{% if preset.key == filter.active %} is-active{% endif %}"
+               {% if preset.key == filter.active %}aria-current="page"{% endif %}
+               href="{{ url_for('profile', date_from=preset.date_from, date_to=preset.date_to) }}">{{ preset.label }}</a>
+            {% endfor %}
+        </nav>
+
+        <form class="filter-custom{% if filter.active == 'custom' %} is-active{% endif %}"
+              method="get" action="{{ url_for('profile') }}">
+            <label class="filter-field">
+                <span>From</span>
+                <input class="form-input" type="date" name="date_from" value="{{ filter.date_from }}" required>
+            </label>
+            <label class="filter-field">
+                <span>To</span>
+                <input class="form-input" type="date" name="date_to" value="{{ filter.date_to }}" required>
+            </label>
+            <button class="btn-ghost filter-apply" type="submit">Apply</button>
+        </form>
+    </section>
+
     <header class="profile-header">
         <div class="profile-identity">
             <span class="profile-monogram" aria-hidden="true">{{ user.name.split() | map('first') | join | upper }}</span>
@@ -27,7 +50,7 @@
 
         <dl class="profile-stats">
             <div class="profile-stat">
-                <dt>Spent this month</dt>
+                <dt>Total spent</dt>
                 <dd class="profile-stat-value">{{ money(stats.total_spent) }}</dd>
             </div>
             <div class="profile-stat">
@@ -44,7 +67,7 @@
     <section class="profile-panel breakdown" aria-labelledby="breakdown-title">
         <div class="panel-heading">
             <h2 id="breakdown-title" class="panel-title">Where your money went</h2>
-            <p class="panel-note">{{ money(stats.total_spent) }} across {{ categories | length }} categories</p>
+            <p class="panel-note">{{ filter.label }} · {{ money(stats.total_spent) }} across {{ categories | length }} categories</p>
         </div>
 
         {% set ns = namespace(offset=0) %}
@@ -94,6 +117,10 @@
                         <td class="col-desc">{{ tx.description }}</td>
                         <td class="col-category"><span class="category-badge cat-{{ tx.category | lower }}">{{ tx.category }}</span></td>
                         <td class="col-amount">{{ money(tx.amount) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td class="transactions-empty" colspan="4">No transactions in this period.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

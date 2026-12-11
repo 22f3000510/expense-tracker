@@ -3,7 +3,7 @@ import math
 import os
 import re
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -11,11 +11,13 @@ from werkzeug.security import check_password_hash
 from database.db import (
     create_user,
     get_category_totals,
+    get_category_totals_between,
     get_daily_totals,
     get_largest_expenses,
     get_month_summary,
     get_monthly_totals,
     get_recent_expenses,
+    get_summary,
     get_user_by_email,
     get_user_by_id,
     init_db,
@@ -28,6 +30,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DUPLICATE_EMAIL_ERROR = "An account with that email already exists."
 INVALID_LOGIN_ERROR = "Invalid email or password."
+DATE_ORDER_ERROR = "Start date must be before end date."
 
 with app.app_context():
     init_db()
@@ -134,6 +137,68 @@ def previous_month(day):
     return day.replace(day=1) - timedelta(days=1)
 
 
+def parse_iso_date(value):
+    """Return a date for a 'YYYY-MM-DD' string, or None if absent or malformed."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def months_ago(day, months):
+    """Return the same day-of-month `months` earlier, clamped to that month's length."""
+    year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
+    month += 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def preset(key, label, date_from=None, date_to=None):
+    """Return one filter preset; bounds are date objects, or None for All Time."""
+    return {"key": key, "label": label, "date_from": date_from, "date_to": date_to}
+
+
+def date_presets(today):
+    """Return the profile filter presets, in display order."""
+    month_end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    return [
+        preset("this_month", "This Month", today.replace(day=1), month_end),
+        preset("last_3", "Last 3 Months", months_ago(today, 3), today),
+        preset("last_6", "Last 6 Months", months_ago(today, 6), today),
+        preset("all", "All Time"),
+    ]
+
+
+def resolve_date_filter(args):
+    """Return (date_from, date_to, error) from query args.
+
+    Missing or malformed bounds mean no filter; a reversed range means no
+    filter plus an error message for the user.
+    """
+    date_from = parse_iso_date(args.get("date_from"))
+    date_to = parse_iso_date(args.get("date_to"))
+    if date_from is None or date_to is None:
+        return None, None, None
+    if date_from > date_to:
+        return None, None, DATE_ORDER_ERROR
+    return date_from, date_to, None
+
+
+def active_preset(presets, date_from, date_to):
+    """Return the key of the preset matching the date range, or 'custom'."""
+    for preset in presets:
+        if (preset["date_from"], preset["date_to"]) == (date_from, date_to):
+            return preset["key"]
+    return "custom"
+
+
+def range_label(date_from, date_to):
+    """Return a human-readable label for the active date range."""
+    # Build the day from .day: strftime's %-d (no zero padding) is not portable.
+    if date_from is None:
+        return "All time"
+    return f"{date_from.day} {date_from:%b %Y} – {date_to.day} {date_to:%b %Y}"
+
+
 def percent_change(current, previous):
     """Return the % change from previous to current, or None if previous is 0."""
     if not previous:
@@ -192,10 +257,17 @@ def load_user(user_id):
     }
 
 
-def build_profile(user_id, user, today):
-    month = month_key(today)
-    total, count = get_month_summary(user_id, month)
-    categories = category_breakdown(get_category_totals(user_id, month), total)
+def iso_or_none(day):
+    return day.isoformat() if day else None
+
+
+def build_profile(user_id, user, today, date_from=None, date_to=None):
+    # Dates stay date objects here; they become ISO strings only for SQL and HTML.
+    start, end = iso_or_none(date_from), iso_or_none(date_to)
+    total, count = get_summary(user_id, start, end)
+    categories = category_breakdown(get_category_totals_between(user_id, start, end), total)
+    presets = date_presets(today)
+    active = active_preset(presets, date_from, date_to)
     return {
         "user": user,
         "stats": {
@@ -203,8 +275,21 @@ def build_profile(user_id, user, today):
             "transaction_count": count,
             "top_category": categories[0]["name"] if categories else "None yet",
         },
-        "transactions": [expense_view(r) for r in get_recent_expenses(user_id)],
+        "transactions": [
+            expense_view(r)
+            for r in get_recent_expenses(user_id, date_from=start, date_to=end)
+        ],
         "categories": categories,
+        "presets": [
+            {**p, "date_from": iso_or_none(p["date_from"]), "date_to": iso_or_none(p["date_to"])}
+            for p in presets
+        ],
+        "filter": {
+            "date_from": start or "",
+            "date_to": end or "",
+            "active": active,
+            "label": range_label(date_from, date_to),
+        },
     }
 
 
@@ -356,7 +441,13 @@ def profile():
     user_id, user = signed_in_user()
     if user is None:
         return redirect(url_for("login"))
-    return render_template("profile.html", **build_profile(user_id, user, date.today()))
+    date_from, date_to, error = resolve_date_filter(request.args)
+    if error:
+        flash(error, "error")
+    return render_template(
+        "profile.html",
+        **build_profile(user_id, user, date.today(), date_from=date_from, date_to=date_to),
+    )
 
 
 @app.route("/analytics")
